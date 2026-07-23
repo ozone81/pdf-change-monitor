@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Change Monitor & Structured Diff API | Apify Actor</title>
+  <meta name="description" content="Monitor public, text-native PDFs and receive structured page, section, paragraph, and table-cell changes. Built for scheduled automation on Apify.">
+  <meta name="theme-color" content="#071c2c">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PDF Change Monitor & Structured Diff API">
+  <meta property="og:description" content="Turn recurring public-PDF checks into bounded, structured change events on Apify.">
+  <meta property="og:url" content="https://ozone81.github.io/pdf-change-monitor/">
+  <meta property="og:image" content="https://ozone81.github.io/pdf-change-monitor/assets/pdf-change-monitor-icon.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://ozone81.github.io/pdf-change-monitor/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500;600&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #071c2c;
+      --ink-2: #18384b;
+      --muted: #607483;
+      --surface: #ffffff;
+      --surface-soft: #f5faf8;
+      --line: #dce9e5;
+      --brand: #00a968;
+      --brand-dark: #008451;
+      --brand-pale: #dff7ed;
+      --amber: #d87c1d;
+      --ruby: #c53b63;
+      --code: #0b2233;
+      --shadow: 0 30px 50px -34px rgba(7, 28, 44, .35), 0 16px 34px -26px rgba(7, 28, 44, .22);
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--surface);
+      color: var(--ink);
+      font-family: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 17px;
+      font-weight: 400;
+      line-height: 1.55;
+      text-rendering: optimizeLegibility;
+    }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; }
+    code, pre, .mono { font-family: "Source Code Pro", ui-monospace, monospace; }
+    :focus-visible { outline: 3px solid rgba(0, 169, 104, .38); outline-offset: 3px; }
+    .skip-link {
+      position: fixed; left: 12px; top: 12px; z-index: 100;
+      transform: translateY(-160%); padding: 10px 14px;
+      background: var(--ink); color: #fff; border-radius: 5px;
+    }
+    .skip-link:focus { transform: translateY(0); }
+    .container { width: min(calc(100% - 40px), var(--max)); margin: 0 auto; }
+    .eyebrow {
+      margin: 0 0 16px;
+      color: var(--brand-dark);
+      font: 600 12px/1.2 "Source Code Pro", monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 { margin: 0; text-wrap: balance; }
+    h1 {
+      max-width: 760px;
+      font-size: clamp(3rem, 6.7vw, 5.5rem);
+      font-weight: 300;
+      letter-spacing: -.055em;
+      line-height: .98;
+    }
+    h2 {
+      font-size: clamp(2.15rem, 4.1vw, 3.6rem);
+      font-weight: 300;
+      letter-spacing: -.04em;
+      line-height: 1.02;
+    }
+    h3 { font-size: 1.35rem; font-weight: 500; letter-spacing: -.02em; }
+    p { margin: 0; }
+
+    .site-header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(255,255,255,.88);
+      border-bottom: 1px solid rgba(220,233,229,.82);
+      backdrop-filter: blur(16px);
+    }
+    .nav { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 600; letter-spacing: -.015em; }
+    .brand img { width: 34px; height: 34px; border-radius: 6px; }
+    .brand span { max-width: 250px; line-height: 1.05; }
+    .nav-links { display: flex; align-items: center; gap: 26px; }
+    .nav-links > a:not(.button) { color: var(--ink-2); font-size: 15px; text-decoration: none; }
+    .nav-links > a:not(.button):hover { color: var(--brand-dark); }
+    .nav-toggle { display: none; border: 0; background: transparent; padding: 10px; color: var(--ink); }
+
+    .button {
+      min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      padding: 10px 18px; border: 1px solid transparent; border-radius: 5px;
+      background: var(--brand); color: #fff; text-decoration: none; font-weight: 600;
+      box-shadow: 0 12px 24px -16px rgba(0, 132, 81, .65);
+      transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+    }
+    .button:hover { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 16px 28px -16px rgba(0, 132, 81, .75); }
+    .button.secondary { background: transparent; border-color: #a9cec1; color: var(--brand-dark); box-shadow: none; }
+    .button.secondary:hover { background: var(--brand-pale); }
+    .arrow { font-family: sans-serif; font-size: 1.1em; }
+
+    .hero {
+      position: relative; overflow: hidden;
+      padding: clamp(78px, 11vw, 142px) 0 80px;
+      background:
+        radial-gradient(circle at 92% 6%, rgba(0,169,104,.12), transparent 31%),
+        linear-gradient(180deg, #fff 0%, #fff 68%, var(--surface-soft) 100%);
+    }
+    .hero::after {
+      content: ""; position: absolute; inset: auto -8% -130px 44%; height: 260px;
+      background: linear-gradient(115deg, transparent 15%, rgba(0,169,104,.08), rgba(216,124,29,.07));
+      transform: skewY(-5deg); pointer-events: none;
+    }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr); gap: 64px; align-items: center; }
+    .hero-copy { position: relative; z-index: 1; }
+    .hero-copy .lead { max-width: 660px; margin-top: 28px; color: var(--muted); font-size: clamp(1.15rem, 2vw, 1.35rem); font-weight: 300; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+    .hero-note { margin-top: 18px; color: var(--muted); font-size: 14px; }
+
+    .diff-window {
+      position: relative; z-index: 1; overflow: hidden;
+      border: 1px solid rgba(178, 207, 198, .9); border-radius: 8px;
+      background: #fff; box-shadow: var(--shadow);
+      transform: rotate(.6deg);
+    }
+    .window-bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; background: #f5faf8; border-bottom: 1px solid var(--line); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #b9c9c3; }
+    .window-title { margin-left: 8px; color: #658075; font: 500 11px/1 "Source Code Pro", monospace; }
+    .diff-head { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+    .diff-head span { padding: 10px 16px; background: #fff; color: var(--muted); font: 500 11px/1.3 "Source Code Pro", monospace; text-transform: uppercase; letter-spacing: .05em; }
+    .diff-body { padding: 10px 0 17px; font: 400 12px/1.7 "Source Code Pro", monospace; }
+    .diff-line { display: grid; grid-template-columns: 34px 1fr; padding: 3px 16px 3px 0; }
+    .diff-line .num { color: #91a49d; text-align: right; padding-right: 10px; user-select: none; }
+    .diff-line.removed { color: #922d4b; background: #fff1f5; }
+    .diff-line.added { color: #006c43; background: #eafaf3; }
+    .diff-line.meta { color: #627b71; }
+    .diff-status { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 2px; }
+    .badge { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 8px; border: 1px solid #b9decf; border-radius: 4px; background: var(--brand-pale); color: #006c43; font: 500 11px/1.2 "Source Code Pro", monospace; }
+
+    .proof { border-bottom: 1px solid var(--line); background: var(--surface-soft); }
+    .proof-row { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .proof-item { padding: 23px 28px; border-left: 1px solid var(--line); }
+    .proof-item:first-child { border-left: 0; padding-left: 0; }
+    .proof-item:last-child { padding-right: 0; }
+    .proof-item strong { display: block; font-size: 1rem; font-weight: 600; }
+    .proof-item span { color: var(--muted); font-size: 14px; }
+
+    section { padding: clamp(78px, 10vw, 126px) 0; }
+    .section-intro { display: grid; grid-template-columns: minmax(0, .9fr) minmax(300px, .65fr); gap: 72px; align-items: end; margin-bottom: 58px; }
+    .section-intro > p { color: var(--muted); font-size: 1.12rem; }
+
+    .workflow { counter-reset: flow; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+    .step { position: relative; padding: 30px 28px 0 0; }
+    .step::before { counter-increment: flow; content: "0" counter(flow); display: block; margin-bottom: 46px; color: var(--brand-dark); font: 600 12px/1 "Source Code Pro", monospace; }
+    .step::after { content: ""; position: absolute; top: -4px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 5px var(--brand-pale); }
+    .step p { margin-top: 11px; color: var(--muted); font-size: 15px; }
+
+    .dark-section { background: var(--ink); color: #fff; }
+    .dark-grid { display: grid; grid-template-columns: .86fr 1.14fr; gap: 76px; align-items: center; }
+    .dark-section .eyebrow { color: #6be0ae; }
+    .dark-section h2 { max-width: 580px; }
+    .dark-copy > p { margin-top: 25px; max-width: 560px; color: #a9bdc9; font-size: 1.12rem; }
+    .plain-list { list-style: none; padding: 0; margin: 32px 0 0; }
+    .plain-list li { position: relative; margin: 12px 0; padding-left: 30px; color: #dce8ee; }
+    .plain-list li::before { content: "✓"; position: absolute; left: 0; top: 0; color: #6be0ae; font-weight: 600; }
+    .code-card { overflow: hidden; border: 1px solid rgba(161,193,207,.24); border-radius: 7px; background: var(--code); box-shadow: 0 30px 60px -34px rgba(0,0,0,.75); }
+    .code-tabs { display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; border-bottom: 1px solid rgba(161,193,207,.17); color: #8fa8b5; font: 500 11px/1 "Source Code Pro", monospace; }
+    .copy-button { min-height: 36px; padding: 6px 10px; border: 1px solid rgba(161,193,207,.26); border-radius: 4px; background: transparent; color: #cce0e8; font: 500 11px/1 "Source Code Pro", monospace; cursor: pointer; }
+    pre { margin: 0; padding: 22px; overflow-x: auto; color: #d9e8ee; font-size: 12px; line-height: 1.7; }
+    .k { color: #7fdfb0; } .s { color: #ffd08b; } .n { color: #9bc7ff; }
+
+    .pricing { background: #f7fbfa; }
+    .price-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(420px, 1.15fr); gap: 76px; align-items: start; }
+    .price-copy > p { margin-top: 24px; color: var(--muted); font-size: 1.1rem; }
+    .price-formula { margin-top: 28px; padding: 18px; border: 1px dashed #87bba7; border-radius: 6px; color: var(--ink-2); background: rgba(255,255,255,.65); font: 500 14px/1.6 "Source Code Pro", monospace; }
+    .price-table { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: var(--shadow); }
+    .price-row { display: grid; grid-template-columns: 1.35fr .65fr; gap: 20px; padding: 22px 24px; border-top: 1px solid var(--line); }
+    .price-row:first-child { border-top: 0; }
+    .price-row strong { font-weight: 600; }
+    .price-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .price-row .amount { text-align: right; font: 600 17px/1.3 "Source Code Pro", monospace; font-variant-numeric: tabular-nums; }
+    .max-charge { background: var(--brand-pale); }
+
+    .limits-grid { display: grid; grid-template-columns: .78fr 1.22fr; gap: 76px; }
+    .limits-copy p { margin-top: 24px; color: var(--muted); }
+    .specs { border-top: 1px solid var(--line); }
+    .spec { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; padding: 19px 0; border-bottom: 1px solid var(--line); }
+    .spec dt { color: var(--muted); }
+    .spec dd { margin: 0; font-weight: 500; }
+
+    .security-band { padding-top: 0; }
+    .security-box { display: grid; grid-template-columns: .82fr 1.18fr; gap: 64px; padding: clamp(38px, 6vw, 70px); border-radius: 8px; background: #edf8f4; border: 1px solid #cfe7de; }
+    .security-box p { margin-top: 20px; color: var(--muted); }
+    .security-list { columns: 2; column-gap: 42px; margin: 0; padding: 0; list-style: none; }
+    .security-list li { break-inside: avoid; margin: 0 0 19px; padding-top: 12px; border-top: 1px solid #bcdacf; color: var(--ink-2); font-size: 15px; }
+
+    .cta-section { padding-top: 42px; }
+    .cta-box { position: relative; overflow: hidden; padding: clamp(46px, 8vw, 84px); border-radius: 8px; background: var(--ink); color: #fff; }
+    .cta-box::after { content: ""; position: absolute; width: 320px; height: 320px; right: -90px; top: -140px; border-radius: 50%; border: 70px solid rgba(0,169,104,.15); }
+    .cta-box h2 { max-width: 700px; position: relative; z-index: 1; }
+    .cta-box p { position: relative; z-index: 1; max-width: 650px; margin-top: 22px; color: #adbec8; font-size: 1.1rem; }
+    .cta-box .hero-actions { position: relative; z-index: 1; }
+    .cta-box .secondary { color: #d8eee6; border-color: #5e8778; }
+    .cta-box .secondary:hover { color: var(--ink); }
+
+    footer { padding: 34px 0 42px; border-top: 1px solid var(--line); }
+    .footer-row { display: flex; justify-content: space-between; align-items: center; gap: 24px; color: var(--muted); font-size: 14px; }
+    .footer-links { display: flex; gap: 22px; }
+    .footer-links a { color: var(--ink-2); text-decoration: none; }
+
+    @media (max-width: 900px) {
+      .hero-grid, .dark-grid, .price-layout, .limits-grid, .security-box { grid-template-columns: 1fr; }
+      .hero-grid { gap: 48px; }
+      .diff-window { max-width: 680px; transform: none; }
+      .proof-row { grid-template-columns: repeat(2, 1fr); }
+      .proof-item:nth-child(3) { border-left: 0; padding-left: 0; }
+      .workflow { grid-template-columns: repeat(2, 1fr); row-gap: 44px; }
+      .section-intro { grid-template-columns: 1fr; gap: 24px; }
+      .security-list { columns: 1; }
+    }
+    @media (max-width: 720px) {
+      .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+      .nav-links { display: none; position: absolute; top: 72px; left: 20px; right: 20px; padding: 18px; flex-direction: column; align-items: stretch; gap: 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: var(--shadow); }
+      .nav-links.open { display: flex; }
+      .nav-links > a { min-height: 44px; display: flex; align-items: center; padding: 7px 10px; }
+      .brand span { max-width: 190px; }
+      .hero { padding-top: 68px; }
+      h1 { font-size: clamp(2.8rem, 14vw, 4.2rem); }
+      .proof-row, .workflow { grid-template-columns: 1fr; }
+      .proof-item { border-left: 0; border-top: 1px solid var(--line); padding: 18px 0; }
+      .proof-item:first-child { border-top: 0; }
+      .step { padding-right: 0; }
+      .price-layout { gap: 42px; }
+      .price-row { grid-template-columns: 1fr; }
+      .price-row .amount { text-align: left; }
+      .spec { grid-template-columns: 1fr; gap: 6px; }
+      .footer-row { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="PDF Change Monitor home">
+        <img src="assets/pdf-change-monitor-icon.png" width="34" height="34" alt="">
+        <span>PDF Change Monitor</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false">Menu</button>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#workflow">Workflow</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#limits">Limits</a>
+        <a class="button" href="https://apify.com/hisoka8/pdf-change-monitor-diff-api">Open in Apify <span class="arrow" aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Apify Actor · Structured document monitoring</p>
+          <h1>Know exactly what changed in a PDF.</h1>
+          <p class="lead">Monitor one public, text-native PDF—or a stable landing page—and turn each meaningful page, section, paragraph, or table-cell change into structured JSON.</p>
+          <div class="hero-actions">
+            <a class="button" href="https://apify.com/hisoka8/pdf-change-monitor-diff-api">Run on Apify <span class="arrow" aria-hidden="true">↗</span></a>
+            <a class="button secondary" href="#workflow">See the workflow</a>
+          </div>
+          <p class="hero-note">No browser session, credentials, OCR, or paywall bypass. Public documents only.</p>
+        </div>
+
+        <div class="diff-window" aria-label="Example structured PDF change">
+          <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="window-title">policy-guidelines.pdf · page 14</span></div>
+          <div class="diff-head"><span>Previous</span><span>Current</span></div>
+          <div class="diff-body">
+            <div class="diff-line meta"><span class="num">12</span><span>3.2 Submission deadline</span></div>
+            <div class="diff-line removed"><span class="num">13</span><span>Applications close 31 May 2026.</span></div>
+            <div class="diff-line added"><span class="num">13</span><span>Applications close 14 June 2026.</span></div>
+            <div class="diff-line meta"><span class="num">14</span><span>Maximum grant amount</span></div>
+            <div class="diff-line removed"><span class="num">15</span><span>Infrastructure · $75,000</span></div>
+            <div class="diff-line added"><span class="num">15</span><span>Infrastructure · $90,000</span></div>
+            <div class="diff-status">
+              <span class="badge">modified</span><span class="badge">high confidence</span><span class="badge">2 cell changes</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="proof">
+      <div class="container proof-row">
+        <div class="proof-item"><strong>200 pages</strong><span>Verified hard maximum</span></div>
+        <div class="proof-item"><strong>400 rows</strong><span>Bounded comparison output</span></div>
+        <div class="proof-item"><strong>Docling 2.113.0</strong><span>Offline models, OCR disabled</span></div>
+        <div class="proof-item"><strong>Limited permissions</strong><span>User-isolated Apify storage</span></div>
+      </div>
+    </div>
+
+    <section id="workflow">
+      <div class="container">
+        <div class="section-intro">
+          <div><p class="eyebrow">A repeatable monitor, not a one-off parser</p><h2>From public document to change event.</h2></div>
+          <p>The first successful run creates a retained baseline. Scheduled runs use HTTP validators when available, compare content when needed, and emit only bounded changes.</p>
+        </div>
+        <div class="workflow">
+          <article class="step"><h3>Resolve</h3><p>Fetch a direct PDF or deterministically select one PDF link from static landing-page HTML.</p></article>
+          <article class="step"><h3>Extract</h3><p>Parse reading order and tables with offline Docling models. Reject scanned, encrypted, malformed, or oversized inputs.</p></article>
+          <article class="step"><h3>Compare</h3><p>Normalize layout noise, align pages by content, and preserve meaningful changes to dates, amounts, percentages, and cells.</p></article>
+          <article class="step"><h3>Deliver</h3><p>Write one dataset item per changed page and a run summary with transaction IDs, hashes, confidence, and exact billing counts.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="dark-section">
+      <div class="container dark-grid">
+        <div class="dark-copy">
+          <p class="eyebrow">Structured output for automation</p>
+          <h2>Review the evidence—or route it downstream.</h2>
+          <p>Each result keeps page positions, before/after evidence, confidence, nested paragraph changes, and reliable table-cell coordinates together.</p>
+          <ul class="plain-list">
+            <li>Use <span class="mono">transactionId</span> as the downstream idempotency key</li>
+            <li>Schedule checks with an Apify Task and Schedule</li>
+            <li>Trigger workflows from successful-run webhooks</li>
+            <li>Fail closed on ambiguous side effects or lost monitor ownership</li>
+          </ul>
+        </div>
+        <div class="code-card">
+          <div class="code-tabs"><span>INPUT.json</span><button class="copy-button" type="button" data-copy="input-example">Copy</button></div>
+          <pre id="input-example"><code>{
+  <span class="k">"documentId"</span>: <span class="s">"annual-policy"</span>,
+  <span class="k">"sourceType"</span>: <span class="s">"direct-pdf"</span>,
+  <span class="k">"sourceUrl"</span>: <span class="s">"https://example.gov/policy.pdf"</span>,
+  <span class="k">"firstRunMode"</span>: <span class="s">"baseline-only"</span>,
+  <span class="k">"maxPages"</span>: <span class="n">200</span>,
+  <span class="k">"maxVersions"</span>: <span class="n">2</span>
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="pricing" id="pricing">
+      <div class="container price-layout">
+        <div class="price-copy">
+          <p class="eyebrow">Pay per successful work unit</p>
+          <h2>Bounded pricing before the fetch starts.</h2>
+          <p>The Actor preflights the full configured maximum against the Apify run spending limit. Failures before durable side effects request no pricing events.</p>
+          <div class="price-formula">maximum charge = $0.03 + (maxPages × $0.01)</div>
+        </div>
+        <div class="price-table" aria-label="Pay-per-event pricing">
+          <div class="price-row"><div><strong>Document check completed</strong><small>Once after a supported, unambiguous check completes</small></div><div class="amount">$0.03</div></div>
+          <div class="price-row"><div><strong>Document page processed</strong><small>Per successfully parsed page on a non-304 run</small></div><div class="amount">$0.01</div></div>
+          <div class="price-row max-charge"><div><strong>Maximum at 200 pages</strong><small>Hard ceiling for one configured run</small></div><div class="amount">$2.03</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="limits">
+      <div class="container limits-grid">
+        <div class="limits-copy">
+          <p class="eyebrow">Explicit operating contract</p>
+          <h2>Useful limits, stated plainly.</h2>
+          <p>The runtime is tuned for bounded public-document monitoring—not arbitrary file ingestion or visual/OCR analysis.</p>
+        </div>
+        <dl class="specs">
+          <div class="spec"><dt>Supported source</dt><dd>Public HTTP/HTTPS text-native PDF, direct or from static landing-page HTML</dd></div>
+          <div class="spec"><dt>PDF size</dt><dd>100 KB–50 MB configured body limit</dd></div>
+          <div class="spec"><dt>Page count</dt><dd>1–200 pages</dd></div>
+          <div class="spec"><dt>Parser deadline</dt><dd>300 seconds with 4,096 MB Actor memory</dd></div>
+          <div class="spec"><dt>Comparison output</dt><dd>At most 400 changed-page rows</dd></div>
+          <div class="spec"><dt>State retention</dt><dd>1–5 successful versions, with a 9 MB JSON ceiling</dd></div>
+          <div class="spec"><dt>Not supported</dt><dd>Scanned/image-only PDFs, passwords, authenticated pages, JavaScript download flows, or visual pixel diffs</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="security-band">
+      <div class="container security-box">
+        <div><p class="eyebrow">Fail closed by design</p><h2>Public URLs do not mean unrestricted fetches.</h2><p>Network, storage, concurrency, and billing boundaries are enforced before retained state advances.</p></div>
+        <ul class="security-list">
+          <li>DNS answers and every redirect hop are checked against private, loopback, reserved, link-local, and metadata destinations.</li>
+          <li>Query strings can be used for fetching but are removed from errors, state identifiers, dataset rows, and summary URLs.</li>
+          <li>Per-document renewable leases prevent overlapping scheduled runs from committing the same baseline.</li>
+          <li>A durable pending-stage journal blocks automatic replay after ambiguous dataset, pricing, output, or state effects.</li>
+          <li>Each Store user’s retained state remains in that user’s own Apify account.</li>
+          <li>No custom headers, credentials, cookies, browser sessions, CAPTCHA handling, or paywall bypass.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="cta-section">
+      <div class="container cta-box">
+        <p class="eyebrow">Start with a silent baseline</p>
+        <h2>Turn the next PDF revision into structured data.</h2>
+        <p>Run once, inspect the baseline summary, then save the input as an Apify Task and schedule the checks you actually need.</p>
+        <div class="hero-actions">
+          <a class="button" href="https://apify.com/hisoka8/pdf-change-monitor-diff-api">Open the Actor <span class="arrow" aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="#pricing">Review pricing</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span>PDF Change Monitor & Structured Diff API</span>
+      <div class="footer-links"><a href="https://apify.com/hisoka8/pdf-change-monitor-diff-api">Apify Store</a><a href="#limits">Supported limits</a><a href="#top">Back to top</a></div>
+    </div>
+  </footer>
+
+  <script>
+    const toggle = document.querySelector('.nav-toggle');
+    const nav = document.querySelector('.nav-links');
+    toggle.addEventListener('click', () => {
+      const open = nav.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? 'Close' : 'Menu';
+    });
+    nav.addEventListener('click', event => {
+      if (event.target.closest('a')) {
+        nav.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = 'Menu';
+      }
+    });
+    document.querySelectorAll('[data-copy]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const target = document.getElementById(button.dataset.copy);
+        try {
+          await navigator.clipboard.writeText(target.innerText);
+          button.textContent = 'Copied';
+          window.setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+        } catch {
+          button.textContent = 'Select text';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
